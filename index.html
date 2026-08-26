@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Камила</title>
+<style>
+  :root{
+    --sky-1:#05061a;
+    --sky-2:#0d1233;
+    --sky-3:#171b4d;
+    --gold:#f4d47c;
+    --gold-soft:#e8c473;
+    --rose:#f0a8c4;
+    --violet:#8b7cc8;
+    --text-soft:#c9c8e8;
+    --white:#fdfcf7;
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  html,body{
+    margin:0; padding:0; width:100%; height:100%;
+    background:radial-gradient(ellipse at 50% 20%, var(--sky-3), var(--sky-2) 45%, var(--sky-1) 100%);
+    overflow:hidden;
+    font-family:'Manrope', -apple-system, BlinkMacSystemFont, sans-serif;
+    color:var(--text-soft);
+    -webkit-font-smoothing:antialiased;
+  }
+  @font-face{
+    font-family:'Cormorant';
+    src:local('Cormorant Garamond');
+  }
+  #stage{
+    position:relative;
+    width:100%;
+    height:100vh;
+    height:100dvh;
+  }
+  canvas#bg{
+    position:absolute; inset:0; width:100%; height:100%; display:block;
+  }
+  #heartWrap{
+    position:absolute;
+    left:50%; top:52%;
+    transform:translate(-50%,-50%);
+    width:min(92vw, 420px);
+    aspect-ratio:300/260;
+  }
+  svg#lines{
+    position:absolute; inset:0; width:100%; height:100%; overflow:visible;
+    pointer-events:none;
+  }
+  svg#lines path{
+    fill:none;
+    stroke:url(#lineGrad);
+    stroke-width:1.4;
+    stroke-linecap:round;
+    stroke-dasharray:1400;
+    stroke-dashoffset:1400;
+    opacity:0;
+    filter:drop-shadow(0 0 6px rgba(244,212,124,0.55));
+  }
+  .star{
+    position:absolute;
+    width:34px; height:34px;
+    transform:translate(-50%,-50%);
+    cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+    z-index:5;
+    -webkit-user-select:none; user-select:none;
+  }
+  .star .core{
+    width:8px; height:8px; border-radius:50%;
+    background:var(--gold);
+    box-shadow:
+      0 0 8px 2px rgba(244,212,124,0.9),
+      0 0 20px 8px rgba(244,212,124,0.35);
+    transition:transform .4s cubic-bezier(.2,.9,.3,1.4), box-shadow .4s ease, background .4s ease;
+  }
+  .star.open .core{
+    background:var(--white);
+    transform:scale(1.6);
+    box-shadow:
+      0 0 14px 4px rgba(253,252,247,1),
+      0 0 34px 14px rgba(240,168,196,0.5);
+  }
+  .star::before{
+    content:'';
+    position:absolute; inset:-14px;
+    border-radius:50%;
+    animation:pulse 2.6s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{ box-shadow:0 0 0 0 rgba(244,212,124,0.0); }
+    50%{ box-shadow:0 0 0 10px rgba(244,212,124,0.06); }
+  }
+  .label{
+    position:absolute;
+    top:130%;
+    left:50%;
+    transform:translateX(-50%);
+    font-size:11px;
+    letter-spacing:.06em;
+    color:var(--violet);
+    white-space:nowrap;
+    opacity:.75;
+    pointer-events:none;
+    font-weight:600;
+  }
+  .star.open .label{ color:var(--gold-soft); opacity:1; }
+
+  #hint{
+    position:absolute; top:8%; left:50%; transform:translateX(-50%);
+    text-align:center; width:88%;
+    font-family:'Cormorant', Georgia, serif;
+    font-size:clamp(20px,5vw,26px);
+    color:var(--white);
+    letter-spacing:.02em;
+    opacity:0;
+    animation:fadeIn 1.6s ease forwards .3s;
+  }
+  #hint span{
+    display:block;
+    font-family:'Manrope',sans-serif;
+    font-size:12px;
+    color:var(--violet);
+    margin-top:8px;
+    font-weight:500;
+    letter-spacing:.08em;
+  }
+  @keyframes fadeIn{ to{opacity:1;} }
+
+  #progress{
+    position:absolute; bottom:6%; left:50%; transform:translateX(-50%);
+    display:flex; gap:7px;
+  }
+  #progress .dot{
+    width:6px; height:6px; border-radius:50%;
+    background:rgba(139,124,200,0.35);
+    transition:background .3s ease, transform .3s ease;
+  }
+  #progress .dot.on{ background:var(--gold); transform:scale(1.3); }
+
+  /* card overlay */
+  #overlay{
+    position:fixed; inset:0;
+    background:rgba(5,6,26,0.86);
+    backdrop-filter:blur(6px);
+    display:flex; align-items:center; justify-content:center;
+    opacity:0; pointer-events:none;
+    transition:opacity .35s ease;
+    z-index:50;
+    padding:24px;
+  }
+  #overlay.show{ opacity:1; pointer-events:auto; }
+  #card{
+    max-width:340px;
+    text-align:center;
+    transform:translateY(14px) scale(.97);
+    transition:transform .4s cubic-bezier(.2,.8,.3,1.2);
+  }
+  #overlay.show #card{ transform:translateY(0) scale(1); }
+  #card .eyebrow{
+    font-size:11px; letter-spacing:.16em; text-transform:uppercase;
+    color:var(--gold-soft); margin-bottom:14px; font-weight:600;
+  }
+  #card .word{
+    font-family:'Cormorant', Georgia, serif;
+    font-size:clamp(30px,8vw,40px);
+    color:var(--white);
+    margin-bottom:16px;
+    font-weight:600;
+  }
+  #card p{
+    font-size:15px; line-height:1.65; color:var(--text-soft);
+    font-weight:400;
+  }
+  #card .close{
+    margin-top:26px;
+    display:inline-block;
+    font-size:12px; letter-spacing:.1em;
+    color:var(--violet);
+    border:1px solid rgba(139,124,200,0.4);
+    border-radius:20px;
+    padding:9px 22px;
+    cursor:pointer;
+  }
+
+  /* finale */
+  #finale{
+    position:fixed; inset:0;
+    background:radial-gradient(ellipse at 50% 40%, var(--sky-3), var(--sky-2) 45%, var(--sky-1) 100%);
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center;
+    opacity:0; pointer-events:none;
+    transition:opacity 1.2s ease;
+    z-index:60;
+    padding:30px;
+  }
+  #finale.show{ opacity:1; pointer-events:auto; }
+  #finale .name{
+    font-family:'Cormorant', Georgia, serif;
+    font-size:clamp(40px,12vw,64px);
+    color:var(--white);
+    letter-spacing:.03em;
+    margin-bottom:18px;
+    text-shadow:0 0 30px rgba(244,212,124,0.4);
+  }
+  #finale p{
+    max-width:320px;
+    font-size:15px; line-height:1.75;
+    color:var(--text-soft);
+    margin-bottom:28px;
+  }
+  #finale .sig{
+    font-family:'Cormorant', Georgia, serif;
+    font-style:italic;
+    font-size:18px;
+    color:var(--gold-soft);
+  }
+  #hint, #heartWrap, #progress{
+    transition:opacity .8s ease;
+  }
+  #stage.fading #hint,
+  #stage.fading #heartWrap,
+  #stage.fading #progress,
+  #stage.fading #secretStar{
+    opacity:0;
+  }
+  .shoot{
+    position:absolute;
+    width:2px; height:2px;
+    background:var(--white);
+    border-radius:50%;
+    box-shadow:0 0 10px 2px rgba(253,252,247,0.9);
+  }
+
+  /* sparkle burst on star open */
+  .spark{
+    position:absolute;
+    width:4px; height:4px;
+    border-radius:50%;
+    background:var(--gold-soft);
+    pointer-events:none;
+    z-index:6;
+  }
+
+  /* secret wandering star */
+  #secretStar{
+    position:absolute;
+    width:26px; height:26px;
+    left:20%; top:20%;
+    transform:translate(-50%,-50%);
+    cursor:pointer;
+    z-index:4;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity 1.4s ease;
+  }
+  #secretStar.visible{ opacity:1; pointer-events:auto; }
+  #secretStar .core{
+    width:5px; height:5px; border-radius:50%;
+    background:var(--rose);
+    box-shadow:0 0 10px 3px rgba(240,168,196,0.9), 0 0 22px 8px rgba(240,168,196,0.3);
+    animation:secretPulse 1.8s ease-in-out infinite;
+  }
+  @keyframes secretPulse{
+    0%,100%{ transform:scale(1); }
+    50%{ transform:scale(1.5); }
+  }
+
+  /* finale interactivity */
+  #finale .name{ cursor:pointer; }
+  .heartFloat{
+    position:fixed;
+    font-size:18px;
+    pointer-events:none;
+    z-index:65;
+    opacity:0.9;
+  }
+  #replay{
+    margin-top:6px;
+    font-size:11px; letter-spacing:.1em;
+    color:var(--violet);
+    border:1px solid rgba(139,124,200,0.4);
+    border-radius:20px;
+    padding:8px 20px;
+    cursor:pointer;
+    background:none;
+    font-family:'Manrope',sans-serif;
+  }
+  #finaleHint{
+    font-size:11px;
+    color:rgba(201,200,232,0.45);
+    margin-top:22px;
+    letter-spacing:.04em;
+  }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="bg"></canvas>
+
+  <div id="hint">
+    Для Камилы
+    <span id="hintSub">коснись каждой звезды</span>
+  </div>
+
+  <div id="heartWrap">
+    <svg id="lines" viewBox="0 0 300 260">
+      <defs>
+        <linearGradient id="lineGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f4d47c"/>
+          <stop offset="100%" stop-color="#f0a8c4"/>
+        </linearGradient>
+      </defs>
+      <path id="heartPath" d="M100,60 L150,90 L200,60 L260,130 L150,230 L40,130 Z"/>
+    </svg>
+
+    <div class="star" style="left:33.3%; top:23%"   data-i="0"><div class="core"></div><div class="label">доброта</div></div>
+    <div class="star" style="left:50%;   top:34.6%"  data-i="1"><div class="core"></div><div class="label">нежность</div></div>
+    <div class="star" style="left:66.7%; top:23%"   data-i="2"><div class="core"></div><div class="label">забота</div></div>
+    <div class="star" style="left:86.7%; top:50%"   data-i="3"><div class="core"></div><div class="label">открытость</div></div>
+    <div class="star" style="left:50%;   top:88.5%"  data-i="4"><div class="core"></div><div class="label">юмор</div></div>
+    <div class="star" style="left:13.3%; top:50%"   data-i="5"><div class="core"></div><div class="label">красота</div></div>
+  </div>
+
+  <div id="secretStar"><div class="core"></div></div>
+
+  <div id="progress">
+    <div class="dot" data-d="0"></div><div class="dot" data-d="1"></div><div class="dot" data-d="2"></div>
+    <div class="dot" data-d="3"></div><div class="dot" data-d="4"></div><div class="dot" data-d="5"></div>
+  </div>
+</div>
+
+<div id="overlay">
+  <div id="card">
+    <div class="eyebrow" id="cardEyebrow">качество</div>
+    <div class="word" id="cardWord">Доброта</div>
+    <p id="cardText"></p>
+    <div class="close" id="cardClose">закрыть</div>
+  </div>
+</div>
+
+<div id="finale">
+  <div class="name" id="finaleName">Камила</div>
+  <p>Шесть звёзд — это только то, что поместилось в маленькое созвездие.<br><br>
+     На самом деле их гораздо больше — просто остальные я ещё не придумал, как показать в коде.</p>
+  <p class="sig">— и это всё про тебя</p>
+  <button id="replay">посмотреть ещё раз</button>
+  <div id="finaleHint">нажми на имя ✦</div>
+</div>
+
+<script>
+const traits = [
+  {
+    word:"Доброта",
+    text:"Ты умеешь замечать, когда кому-то плохо, раньше, чем он сам это скажет. Рядом с тобой мир становится немного мягче."
+  },
+  {
+    word:"Нежность",
+    text:"В том, как ты говоришь, как касаешься, как молчишь рядом — есть особенная бережность. Она не показная, она просто есть."
+  },
+  {
+    word:"Забота",
+    text:"Ты помнишь мелочи. Ты спрашиваешь «ты поел?», когда сама устала. Это не мелочь — это то, из чего строится дом."
+  },
+  {
+    word:"Открытость",
+    text:"Ты не боишься быть настоящей — говорить, что чувствуешь, показывать, что думаешь. Рядом с тобой легко быть честным в ответ."
+  },
+  {
+    word:"Юмор",
+    text:"Ты умеешь смеяться там, где другие бы напряглись. С тобой даже обычный день превращается во что-то, что хочется запомнить."
+  },
+  {
+    word:"Красота",
+    text:"Не только та, что видно сразу. А та, что проступает медленно — в привычках, в взгляде, в том, как ты живёшь."
+  }
+];
+
+let opened = new Set();
+const stars = document.querySelectorAll('.star');
+const dots = document.querySelectorAll('#progress .dot');
+const overlay = document.getElementById('overlay');
+const cardWord = document.getElementById('cardWord');
+const cardText = document.getElementById('cardText');
+const cardEyebrow = document.getElementById('cardEyebrow');
+const heartPath = document.getElementById('heartPath');
+const hintSub = document.getElementById('hintSub');
+const stage = document.getElementById('stage');
+
+function haptic(){
+  try{
+    if(window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.HapticFeedback){
+      window.Telegram.WebApp.HapticFeedback.impactOccurred('light');
+    }
+  }catch(e){}
+}
+
+function sparkleBurst(x,y){
+  for(let i=0;i<10;i++){
+    const s = document.createElement('div');
+    s.className = 'spark';
+    s.style.left = x+'px';
+    s.style.top = y+'px';
+    stage.appendChild(s);
+    const angle = (Math.PI*2/10)*i + Math.random()*0.4;
+    const dist = 26 + Math.random()*22;
+    s.animate([
+      {transform:'translate(0,0) scale(1)', opacity:1},
+      {transform:`translate(${Math.cos(angle)*dist}px, ${Math.sin(angle)*dist}px) scale(0.2)`, opacity:0}
+    ], {duration:650+Math.random()*300, easing:'ease-out'}).onfinish = ()=> s.remove();
+  }
+}
+
+stars.forEach(star=>{
+  star.addEventListener('click', (e)=>{
+    const i = parseInt(star.dataset.i);
+    if(!opened.has(i)){
+      opened.add(i);
+      star.classList.add('open');
+      dots[i].classList.add('on');
+      const rect = star.getBoundingClientRect();
+      sparkleBurst(rect.left+rect.width/2, rect.top+rect.height/2);
+      haptic();
+    }
+    openCard(traits[i].word, traits[i].text, 'качество');
+  });
+});
+
+function openCard(word, text, eyebrow){
+  cardEyebrow.textContent = eyebrow;
+  cardWord.textContent = word;
+  cardText.textContent = text;
+  overlay.classList.add('show');
+}
+document.getElementById('cardClose').addEventListener('click', ()=>{
+  overlay.classList.remove('show');
+  if(opened.size === 6){
+    setTimeout(drawHeart, 400);
+  }
+});
+overlay.addEventListener('click', (e)=>{
+  if(e.target === overlay){
+    overlay.classList.remove('show');
+    if(opened.size === 6){ setTimeout(drawHeart, 400); }
+  }
+});
+
+// secret wandering star — a small surprise beyond the six
+const secretStar = document.getElementById('secretStar');
+const secretMessage = "Нашла :) Это не входило в план — просто хотел, чтобы где-то в этом небе пряталось что-то только твоё, без подписи и без причины. Как и должно быть с настоящими сюрпризами.";
+let secretFound = false;
+
+function placeSecretRandomly(){
+  const margin = 12;
+  const x = margin + Math.random()*(100-margin*2);
+  const y = margin + Math.random()*(100-margin*2);
+  secretStar.style.left = x+'%';
+  secretStar.style.top = y+'%';
+}
+
+function showSecretStar(){
+  if(secretFound || heartDrawn) return;
+  placeSecretRandomly();
+  secretStar.classList.add('visible');
+  setTimeout(()=>{
+    if(!secretFound) secretStar.classList.remove('visible');
+  }, 5000);
+}
+
+secretStar.addEventListener('click', ()=>{
+  secretFound = true;
+  secretStar.classList.remove('visible');
+  const rect = secretStar.getBoundingClientRect();
+  sparkleBurst(rect.left+rect.width/2, rect.top+rect.height/2);
+  haptic();
+  openCard('Секрет', secretMessage, 'найдено');
+});
+
+setTimeout(showSecretStar, 6000);
+setInterval(()=>{ if(!secretFound && !heartDrawn) showSecretStar(); }, 14000);
+
+// gentle parallax — tilt on mobile, mouse on desktop
+const heartWrapEl = document.getElementById('heartWrap');
+function applyTilt(x, y){
+  heartWrapEl.style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+}
+window.addEventListener('mousemove', (e)=>{
+  const nx = (e.clientX/window.innerWidth - 0.5) * 10;
+  const ny = (e.clientY/window.innerHeight - 0.5) * 10;
+  applyTilt(nx, ny);
+});
+window.addEventListener('deviceorientation', (e)=>{
+  if(e.beta === null) return;
+  const nx = Math.max(-8, Math.min(8, (e.gamma||0) * 0.3));
+  const ny = Math.max(-8, Math.min(8, ((e.beta||0)-45) * 0.15));
+  applyTilt(nx, ny);
+});
+let heartDrawn = false;
+function drawHeart(){
+  if(heartDrawn) return;
+  heartDrawn = true;
+  hintSub.textContent = 'смотри...';
+  heartPath.style.transition = 'opacity .6s ease';
+  heartPath.style.opacity = 1;
+  heartPath.style.transition += ', stroke-dashoffset 2.4s ease';
+  requestAnimationFrame(()=>{
+    heartPath.style.strokeDashoffset = 0;
+  });
+  setTimeout(()=>{
+    document.getElementById('stage').classList.add('fading');
+  }, 2500);
+  setTimeout(showFinale, 3200);
+}
+
+function showFinale(){
+  const shoot = document.createElement('div');
+  shoot.className = 'shoot';
+  shoot.style.left = '10%';
+  shoot.style.top = '8%';
+  document.getElementById('stage').appendChild(shoot);
+  shoot.animate([
+    {transform:'translate(0,0) scale(1)', opacity:1},
+    {transform:'translate(80vw,70vh) scale(0.2)', opacity:0}
+  ], {duration:1100, easing:'ease-in'});
+  setTimeout(()=>{
+    document.getElementById('finale').classList.add('show');
+  }, 900);
+}
+
+// tap her name for a small burst of hearts
+const finaleName = document.getElementById('finaleName');
+const heartSymbols = ['♥','✦','❀'];
+finaleName.addEventListener('click', ()=>{
+  haptic();
+  const rect = finaleName.getBoundingClientRect();
+  for(let i=0;i<7;i++){
+    const h = document.createElement('div');
+    h.className = 'heartFloat';
+    h.textContent = heartSymbols[Math.floor(Math.random()*heartSymbols.length)];
+    h.style.left = (rect.left + rect.width/2 + (Math.random()-0.5)*rect.width*0.6)+'px';
+    h.style.top = (rect.top + rect.height/2)+'px';
+    h.style.color = Math.random()>0.5 ? 'var(--gold-soft)' : 'var(--rose)';
+    document.body.appendChild(h);
+    h.animate([
+      {transform:'translateY(0) scale(0.8)', opacity:0.9},
+      {transform:`translateY(-${90+Math.random()*60}px) scale(1.1)`, opacity:0}
+    ], {duration:1300+Math.random()*400, easing:'ease-out'}).onfinish = ()=> h.remove();
+  }
+});
+
+// replay — reset everything and return to the constellation
+document.getElementById('replay').addEventListener('click', ()=>{
+  document.getElementById('finale').classList.remove('show');
+  setTimeout(()=>{
+    opened.clear();
+    heartDrawn = false;
+    secretFound = false;
+    stars.forEach(s=>s.classList.remove('open'));
+    dots.forEach(d=>d.classList.remove('on'));
+    heartPath.style.transition = 'none';
+    heartPath.style.opacity = 0;
+    heartPath.style.strokeDashoffset = 1400;
+    hintSub.textContent = 'коснись каждой звезды';
+    stage.classList.remove('fading');
+    setTimeout(showSecretStar, 5000);
+  }, 900);
+});
+
+// starfield background
+const canvas = document.getElementById('bg');
+const ctx = canvas.getContext('2d');
+let W,H,pts;
+function resize(){
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  pts = [];
+  const count = Math.floor((W*H)/9000);
+  for(let i=0;i<count;i++){
+    pts.push({
+      x:Math.random()*W, y:Math.random()*H,
+      r:Math.random()*1.3+0.3,
+      p:Math.random()*Math.PI*2,
+      s:Math.random()*0.02+0.008
+    });
+  }
+}
+function tick(t){
+  ctx.clearRect(0,0,W,H);
+  pts.forEach(p=>{
+    const a = 0.35 + 0.65*Math.abs(Math.sin(p.p + t*p.s));
+    ctx.beginPath();
+    ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+    ctx.fillStyle = 'rgba(230,225,255,'+a.toFixed(2)+')';
+    ctx.fill();
+  });
+  requestAnimationFrame(tick);
+}
+window.addEventListener('resize', resize);
+resize();
+requestAnimationFrame(tick);
+
+// Telegram WebApp integration (safe no-op outside Telegram)
+try{
+  if(window.Telegram && window.Telegram.WebApp){
+    window.Telegram.WebApp.ready();
+    window.Telegram.WebApp.expand();
+  }
+}catch(e){}
+</script>
+</body>
+</html>
